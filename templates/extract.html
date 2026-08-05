@@ -1,0 +1,114 @@
+{% extends "_base.html" %}
+{% block title %}Extract a Message — CipherPixel{% endblock %}
+
+{% block content %}
+<div class="container-app">
+  <div class="workspace">
+
+    <!-- LEFT: form -->
+    <div class="panel glass">
+      <h2>Extract Secret Message</h2>
+      <p class="panel-sub">Upload a stego image and enter the password used when it was created.</p>
+
+      <form id="extractForm">
+        <div class="form-group">
+          <label class="form-label">Stego Image (PNG or BMP)</label>
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="imageInput" accept=".png,.bmp,image/png,image/bmp">
+            <div class="dz-icon">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2.5"></path><path d="M7 9l5-5 5 5"></path><path d="M12 4v12"></path></svg>
+            </div>
+            <p>Drag &amp; drop the stego image here, or click to browse</p>
+            <p class="dz-sub">PNG or BMP &middot; up to 16 MB</p>
+          </div>
+          <div class="image-preview-wrap" id="previewWrap">
+            <button type="button" class="remove-image-btn" id="removeImageBtn" aria-label="Remove image">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+            <img id="previewImg" alt="Selected image preview">
+            <div class="image-preview-meta">
+              <span id="previewDims">—</span>
+              <span id="previewName">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="passwordInput">Password</label>
+          <div class="password-field">
+            <input type="password" class="form-control" id="passwordInput" placeholder="Enter the password used to hide the message" autocomplete="off">
+            <button type="button" class="password-toggle" id="togglePassword" aria-label="Show password">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="input-hint">This is checked against verification data stored inside the image itself.</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="extractSubmitBtn">
+          <span id="extractBtnLabel">Extract &amp; Decrypt Message</span>
+        </button>
+
+        <div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+      </form>
+
+      <div id="extractError"></div>
+
+      <div class="result-panel" id="resultPanel">
+        <div class="alert alert-success">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M20 6 9 17l-5-5"/></svg>
+          <span>Password verified. Here's your decrypted message:</span>
+        </div>
+        <div class="message-output" id="messageOutput" style="margin-top:14px;"></div>
+        <div class="result-actions">
+          <button class="btn btn-primary" id="copyBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Message
+          </button>
+          <button class="btn btn-ghost" id="downloadTxtBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 21h16"/></svg>
+            Download as .txt
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: guidance -->
+    <div class="panel glass">
+      <h2>What to expect</h2>
+      <p class="panel-sub">A quick reference for common extraction outcomes.</p>
+
+      <div class="content-block" style="padding:0;background:none;border:none;margin:0;">
+        <div class="faq-item open">
+          <div class="faq-q">"Incorrect Password"
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="faq-a">Shown whenever the password doesn't match the verification data embedded in the image. There's no partial credit or hint system — check for typos, extra spaces, or a different image.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-q">"No hidden message was found"
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="faq-a">This means the image doesn't contain CipherPixel's payload signature at all — it may be an unmodified original, or it was re-saved/re-compressed after hiding, which corrupts the embedded bits.</div>
+        </div>
+        <div class="faq-item">
+          <div class="faq-q">Where did my message go after I close this tab?
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+          <div class="faq-a">Nowhere — it only ever existed in this page's memory and inside the image's pixels. Copy or download it before navigating away if you need to keep it.</div>
+        </div>
+      </div>
+
+      <div class="badge-row">
+        <span class="badge">Constant-time verify</span>
+        <span class="badge">In-memory only</span>
+        <span class="badge">No logs of your message</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/extract.js') }}"></script>
+{% endblock %}
