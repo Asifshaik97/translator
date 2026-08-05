@@ -1,2 +1,2 @@
-# translator
-language translator from text to text and voice to voice
+# image-stegnography
+hides data in image 
