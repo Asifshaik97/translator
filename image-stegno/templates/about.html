@@ -1,0 +1,63 @@
+{% extends "_base.html" %}
+{% block title %}About — CipherPixel{% endblock %}
+
+{% block content %}
+<div class="container-app content-page">
+  <span class="eyebrow"><span class="dot"></span>PROJECT OVERVIEW</span>
+  <h1>About CipherPixel</h1>
+  <p class="lead">A Final Year Diploma project combining applied cryptography and classical image steganography into a single, accountless, database-free web application.</p>
+
+  <div class="grid-2">
+    <div class="content-block glass">
+      <h3>The problem it solves</h3>
+      <p>Sending a secret message as plain text is one intercepted message away from being read by anyone. CipherPixel hides an AES-256-encrypted message inside an ordinary-looking image, so the message is protected twice over: once by encryption, and once by simply not looking like a message at all.</p>
+    </div>
+    <div class="content-block glass">
+      <h3>Why no accounts or database</h3>
+      <p>The entire design goal was statelessness. Every piece of information required to recover a message — the salt, the IV, and password verification data — is embedded directly inside the stego image. The server never needs to remember anything about you or your message between requests.</p>
+    </div>
+  </div>
+
+  <div class="content-block glass">
+    <h3>The cryptographic design</h3>
+    <p>Your password is never used directly as an encryption key. Instead, a random 16-byte salt is generated and combined with your password through PBKDF2-HMAC-SHA256 (100,000 iterations) to derive a 256-bit AES key. The message is then encrypted with AES-256 in CBC mode using a random 16-byte initialization vector and PKCS7 padding.</p>
+    <p>To verify a password at extraction time without ever storing it, a verification hash is computed as <span class="mono">SHA-256(key &#8214; salt &#8214; "VERIFY")</span> and embedded alongside the ciphertext. On extraction, the same hash is recomputed from the candidate password and compared using a constant-time comparison — this is what produces the "Incorrect Password" response without any partial information leaking about the real key.</p>
+  </div>
+
+  <div class="content-block glass">
+    <h3>The steganographic payload</h3>
+    <p>The full binary payload embedded in the image is laid out as a sequence of fixed and variable-length fields:</p>
+    <pre class="mono" style="overflow-x:auto; font-size:0.82rem; line-height:1.8; color:var(--text-muted);">MAGIC_HEADER   4 bytes   b'STG1'
+VERSION        1 byte
+SALT           16 bytes  PBKDF2 salt
+IV             16 bytes  AES-CBC initialization vector
+VERIFY_HASH    32 bytes  SHA-256 password verification data
+CIPHERTEXT_LEN 4 bytes   big-endian uint32
+CIPHERTEXT     N bytes   AES-256-CBC output
+END_MARKER     8 bytes   b'STEGEND!'</pre>
+    <p>This payload is converted to a bit stream and written into the least significant bit of each Red, Green, and Blue channel value, one bit per channel, in raster (row-major) order. The alpha channel, when present, is left completely untouched so transparency is preserved exactly.</p>
+  </div>
+
+  <div class="content-block glass">
+    <h3>Architecture</h3>
+    <p>The backend is a Flask application organized into small, single-responsibility modules: <span class="mono">encryption.py</span> for all cryptography, <span class="mono">steganography.py</span> for the manual LSB embed/extract logic, <span class="mono">utils.py</span> for input and file validation, and <span class="mono">routes.py</span> exposing four REST endpoints. Uploaded images are read into memory with Pillow and NumPy, processed as arrays, and returned directly as a file response — nothing ever touches disk.</p>
+    <div class="badge-row">
+      <span class="badge">Flask</span>
+      <span class="badge">Pillow</span>
+      <span class="badge">NumPy</span>
+      <span class="badge">cryptography (AES-256-CBC)</span>
+      <span class="badge">OpenCV</span>
+    </div>
+  </div>
+
+  <div class="content-block glass">
+    <h3>Automatic image generation</h3>
+    <p>When you don't want to supply your own cover image, CipherPixel can render one procedurally &mdash; a gradient mesh, geometric polygons, a fractal bloom, or a flow-line field &mdash; entirely on the server using Pillow, NumPy, and OpenCV. No external AI image APIs or cloud services are called, so it works with no internet connection and produces a unique image on every request. Nothing is ever written to disk; the generated image streams directly into your browser the same way an uploaded image would.</p>
+  </div>
+
+  <div class="content-block glass">
+    <h3>Limitations, by design</h3>
+    <p>There is intentionally no password recovery mechanism, no history of past messages, and no way to prove who created a given stego image. These are consequences of the zero-storage design, not oversights — a system that could recover a forgotten password would also be a system that could be compelled to decrypt someone else's message.</p>
+  </div>
+</div>
+{% endblock %}
